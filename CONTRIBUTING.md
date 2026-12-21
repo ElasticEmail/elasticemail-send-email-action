@@ -9,7 +9,7 @@ The action is a small Node.js program. It isn't generated, so pull requests to a
 - `action.yml`: the action's inputs, outputs and runtime (`node24`).
 - `index.js`: the entry point that GitHub runs (through the bundle).
 - `src/main.js`: reads the inputs, validates them, builds the request and sets the `message_id` output.
-- `src/api.js`: the call to `POST /v4/emails/transactional` and its error handling.
+- `src/api.js`: the call to `POST /v5/emails/transactional` and its error handling.
 - `src/templates.js`: the generated HTML and plain-text bodies.
 - `src/utils.js`: input and recipient validation.
 - `__tests__/`: Jest tests.

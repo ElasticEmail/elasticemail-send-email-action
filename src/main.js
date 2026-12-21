@@ -1,5 +1,5 @@
 const core = require('@actions/core');
-const { validateRecipients, validateRequiredInputs } = require('./utils');
+const { validateRecipients, validateRequiredInputs, toApiContentType, formatSender } = require('./utils');
 const { generateEmailBody } = require('./templates');
 const { sendTransactionalEmail } = require('./api');
 
@@ -36,22 +36,19 @@ async function run() {
             Content: {
                 Body: [
                     {
-                        ContentType: bodyType,
+                        ContentType: toApiContentType(bodyType),
                         Content: emailBody,
                         Charset: 'utf-8'
                     }
                 ],
                 Subject: subject,
-                From: fromEmail
+                // API v5 has no FromName: the display name goes into From, as "Name <address>"
+                From: formatSender(fromEmail, fromName)
             }
         };
 
-        if (fromName) {
-            payload.Content.FromName = fromName;
-        }
-
         // 4. Send Email
-        core.info('Sending email via Elastic Email API v4...');
+        core.info('Sending email via Elastic Email API v5...');
         const messageId = await sendTransactionalEmail(apiKey, payload);
 
         core.info(`Email sent. Transaction ID: ${messageId}`);

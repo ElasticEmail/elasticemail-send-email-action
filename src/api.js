@@ -1,10 +1,10 @@
 const axios = require('axios');
 const core = require('@actions/core');
 
-const ELASTIC_EMAIL_API_URL = 'https://api.elasticemail.com/v4/emails/transactional';
+const ELASTIC_EMAIL_API_URL = 'https://api.elasticemail.com/v5/emails/transactional';
 
 /**
- * Sends a transactional email via Elastic Email API v4.
+ * Sends a transactional email via Elastic Email API v5.
  * @param {string} apiKey - Elastic Email API key.
  * @param {Object} payload - API request payload.
  * @returns {Promise<string>} The transaction ID.
@@ -17,14 +17,16 @@ async function sendTransactionalEmail(apiKey, payload) {
             payload,
             {
                 headers: {
-                    'X-ElasticEmail-ApiKey': apiKey,
+                    'X-Auth-Token': apiKey,
                     'Content-Type': 'application/json'
                 },
                 timeout: 30000
             }
         );
 
-        return response.data.TransactionID || response.data.MessageID || 'unknown';
+        // API v5 wraps the result in an envelope: { state, data: { TransactionId, MessageId? }, ... }
+        const result = (response.data && response.data.data) || {};
+        return result.TransactionId || result.MessageId || 'unknown';
     } catch (error) {
         handleApiError(error);
     }
@@ -42,15 +44,20 @@ function handleApiError(error) {
 
         core.error(`Elastic Email API error (${statusCode}): ${JSON.stringify(errorData, null, 2)}`);
 
+        // API v5 errors are RFC 9457 problem+json: { type, title, status, detail?, code, ... }
+        const problem = errorData && typeof errorData === 'object' && errorData.code ? errorData : null;
+        const reason = problem ? `${problem.code}: ${problem.detail || problem.title}` : JSON.stringify(errorData);
+
         if (statusCode === 401) {
-            throw new Error('Invalid API key. Please check your ELASTIC_EMAIL_API_KEY secret.');
+            const suffix = problem ? ` (${reason})` : '';
+            throw new Error(`Invalid API key. Please check your ELASTIC_EMAIL_API_KEY secret.${suffix}`);
         }
 
         if (statusCode === 400) {
-            throw new Error(`Bad request: ${JSON.stringify(errorData)}`);
+            throw new Error(`Bad request: ${reason}`);
         }
 
-        throw new Error(`API error (${statusCode}): ${JSON.stringify(errorData)}`);
+        throw new Error(`API error (${statusCode}): ${reason}`);
     }
 
     if (error.request) {

@@ -1,5 +1,5 @@
 name: 'Elastic Email Send Email'
-description: 'Send email notifications via Elastic Email API v4 based on workflow outcomes'
+description: 'Send email notifications via Elastic Email API v5 based on workflow outcomes'
 author: 'Elastic Email'
 branding:
   icon: 'mail'

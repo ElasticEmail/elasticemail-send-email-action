@@ -4,11 +4,11 @@
 
 # Elastic Email Send Email Action
 
-The official GitHub Action for sending email notifications from your workflows through the [Elastic Email](https://elasticemail.com) REST API v4.
+The official GitHub Action for sending email notifications from your workflows through the [Elastic Email](https://elasticemail.com) REST API v5.
 
 [![GitHub Action](https://img.shields.io/badge/GitHub%20Action-elasticemail--send--email--action-2088FF?logo=githubactions&logoColor=white)](action.yml)
 [![Node.js](https://img.shields.io/badge/runtime-node24-339933?logo=nodedotjs&logoColor=white)](action.yml)
-[![API](https://img.shields.io/badge/API-v4-0A7BBB)](https://elasticemail.com/developers/api-documentation/rest-api)
+[![API](https://img.shields.io/badge/API-v5-0A7BBB)](https://docs.elasticemail.com/docs/api-reference/v5)
 [![Test](https://github.com/ElasticEmail/elasticemail-send-email-action/actions/workflows/test.yml/badge.svg)](https://github.com/ElasticEmail/elasticemail-send-email-action/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/github/license/ElasticEmail/elasticemail-send-email-action?color=yellow)](LICENSE)
 
@@ -196,13 +196,13 @@ More complete, runnable samples are in the **[Elastic Email examples repository]
 
 | Header | Sent by | Used for |
 | --- | --- | --- |
-| `X-ElasticEmail-ApiKey` | The action, on its one API call | Your `api_key` input, sent to `POST /v4/emails/transactional` |
+| `X-Auth-Token` | The action, on its one API call | Your `api_key` input, sent to [`POST /v5/emails/transactional`](https://docs.elasticemail.com/docs/api-reference/v5/emails/send-transactional-email) |
 
 GitHub masks secrets in logs, and the action never prints the key.
 
 ## API limits
 
-The action sends one request to the Elastic Email API v4 per step, with a **30 second** timeout. Your account's sending limits and the API's limits apply:
+The action sends one request to the Elastic Email API v5 per step, with a **30 second** timeout. Your account's sending limits and the API's limits apply:
 
 - Up to **20 concurrent connections** per account
 - A request with no response for about **50 seconds** fails on the API side with a gateway error (`5xx`)
@@ -210,7 +210,7 @@ The action sends one request to the Elastic Email API v4 per step, with a **30 s
 ## Troubleshooting
 
 <details>
-<summary><strong>"Bad request: APIKey Expired" or "Invalid API key"</strong></summary>
+<summary><strong>"Invalid API key"</strong></summary>
 
 The API didn't accept the key. Check that the `ELASTIC_EMAIL_API_KEY` secret holds the full key, that the key hasn't been revoked or expired, and that it has **Send HTTP** access. Secrets aren't passed to workflows triggered from forks.
 
@@ -226,7 +226,7 @@ One of the addresses in `to` isn't valid. Check for typos, and separate multiple
 <details>
 <summary><strong>The sender is rejected</strong></summary>
 
-`from_email` must use a domain you've verified in Elastic Email. Verify the domain or pick an address on one that is.
+`from_email` must use a domain you've verified in Elastic Email. The step then fails with a code such as `sender_not_verified` or `domain_not_verified`. Verify the domain or pick an address on one that is.
 
 </details>
 
@@ -255,7 +255,7 @@ Releases follow [semantic versioning](https://semver.org) and are listed in [Git
 <details>
 <summary>Build details</summary>
 
-- API version: 4.0.0 (`POST /v4/emails/transactional`)
+- API version: 5.0.0 (`POST /v5/emails/transactional`)
 - Action runtime: `node24`
 - Dependencies: `@actions/core`, `axios`
 - Bundler: `@vercel/ncc`
@@ -278,7 +278,7 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
 > The fastest way to get help is the **chat widget on [elasticemail.com](https://elasticemail.com)**. Our support team can help with your account, sending, deliverability and API questions.
 
 - 💬 [Chat with support on elasticemail.com](https://elasticemail.com) (preferred)
-- 📚 [API documentation](https://elasticemail.com/developers/api-documentation/rest-api)
+- 📚 [API documentation](https://docs.elasticemail.com/docs/api-reference/v5)
 - 🧪 [Examples repository](https://github.com/ElasticEmail/elasticemail-examples)
 - 🐛 [GitHub issues](https://github.com/ElasticEmail/elasticemail-send-email-action/issues), for bugs in this action only
 

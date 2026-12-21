@@ -42,7 +42,37 @@ function validateRequiredInputs(inputs) {
     }
 }
 
+/**
+ * Maps the body_type input to the API v5 body part ContentType.
+ * The input stays case-insensitive (HTML, Html, PlainText, ...); API v5 expects Html, PlainText or Amp.
+ * @param {string} bodyType - The body_type input.
+ * @returns {string} The ContentType value for the API.
+ */
+function toApiContentType(bodyType) {
+    const contentTypes = { html: 'Html', plaintext: 'PlainText', amp: 'Amp' };
+    return contentTypes[String(bodyType).trim().toLowerCase()] || bodyType;
+}
+
+/**
+ * Builds the API v5 From value: "Name <address>", or the bare address when there's no name.
+ * Names with characters that are special in an address header are quoted.
+ * @param {string} email - Sender address.
+ * @param {string} name - Sender display name (optional).
+ * @returns {string} The From value.
+ */
+function formatSender(email, name) {
+    const displayName = (name || '').trim();
+    if (!displayName) {
+        return email;
+    }
+    const needsQuotes = /[()<>\[\]:;@\\,."]/.test(displayName);
+    const quoted = needsQuotes ? `"${displayName.replace(/["\\]/g, '\\$&')}"` : displayName;
+    return `${quoted} <${email}>`;
+}
+
 module.exports = {
     validateRecipients,
-    validateRequiredInputs
+    validateRequiredInputs,
+    toApiContentType,
+    formatSender
 };

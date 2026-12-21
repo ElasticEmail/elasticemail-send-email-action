@@ -8497,10 +8497,10 @@ exports.debug = debug; // for test
 const axios = __nccwpck_require__(7269);
 const core = __nccwpck_require__(7484);
 
-const ELASTIC_EMAIL_API_URL = 'https://api.elasticemail.com/v4/emails/transactional';
+const ELASTIC_EMAIL_API_URL = 'https://api.elasticemail.com/v5/emails/transactional';
 
 /**
- * Sends a transactional email via Elastic Email API v4.
+ * Sends a transactional email via Elastic Email API v5.
  * @param {string} apiKey - Elastic Email API key.
  * @param {Object} payload - API request payload.
  * @returns {Promise<string>} The transaction ID.
@@ -8513,14 +8513,16 @@ async function sendTransactionalEmail(apiKey, payload) {
             payload,
             {
                 headers: {
-                    'X-ElasticEmail-ApiKey': apiKey,
+                    'X-Auth-Token': apiKey,
                     'Content-Type': 'application/json'
                 },
                 timeout: 30000
             }
         );
 
-        return response.data.TransactionID || response.data.MessageID || 'unknown';
+        // API v5 wraps the result in an envelope: { state, data: { TransactionId, MessageId? }, ... }
+        const result = (response.data && response.data.data) || {};
+        return result.TransactionId || result.MessageId || 'unknown';
     } catch (error) {
         handleApiError(error);
     }
@@ -8538,15 +8540,20 @@ function handleApiError(error) {
 
         core.error(`Elastic Email API error (${statusCode}): ${JSON.stringify(errorData, null, 2)}`);
 
+        // API v5 errors are RFC 9457 problem+json: { type, title, status, detail?, code, ... }
+        const problem = errorData && typeof errorData === 'object' && errorData.code ? errorData : null;
+        const reason = problem ? `${problem.code}: ${problem.detail || problem.title}` : JSON.stringify(errorData);
+
         if (statusCode === 401) {
-            throw new Error('Invalid API key. Please check your ELASTIC_EMAIL_API_KEY secret.');
+            const suffix = problem ? ` (${reason})` : '';
+            throw new Error(`Invalid API key. Please check your ELASTIC_EMAIL_API_KEY secret.${suffix}`);
         }
 
         if (statusCode === 400) {
-            throw new Error(`Bad request: ${JSON.stringify(errorData)}`);
+            throw new Error(`Bad request: ${reason}`);
         }
 
-        throw new Error(`API error (${statusCode}): ${JSON.stringify(errorData)}`);
+        throw new Error(`API error (${statusCode}): ${reason}`);
     }
 
     if (error.request) {
@@ -8569,7 +8576,7 @@ module.exports = {
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 const core = __nccwpck_require__(7484);
-const { validateRecipients, validateRequiredInputs } = __nccwpck_require__(5804);
+const { validateRecipients, validateRequiredInputs, toApiContentType, formatSender } = __nccwpck_require__(5804);
 const { generateEmailBody } = __nccwpck_require__(6094);
 const { sendTransactionalEmail } = __nccwpck_require__(8793);
 
@@ -8606,22 +8613,19 @@ async function run() {
             Content: {
                 Body: [
                     {
-                        ContentType: bodyType,
+                        ContentType: toApiContentType(bodyType),
                         Content: emailBody,
                         Charset: 'utf-8'
                     }
                 ],
                 Subject: subject,
-                From: fromEmail
+                // API v5 has no FromName: the display name goes into From, as "Name <address>"
+                From: formatSender(fromEmail, fromName)
             }
         };
 
-        if (fromName) {
-            payload.Content.FromName = fromName;
-        }
-
         // 4. Send Email
-        core.info('Sending email via Elastic Email API v4...');
+        core.info('Sending email via Elastic Email API v5...');
         const messageId = await sendTransactionalEmail(apiKey, payload);
 
         core.info(`Email sent. Transaction ID: ${messageId}`);
@@ -8824,9 +8828,39 @@ function validateRequiredInputs(inputs) {
     }
 }
 
+/**
+ * Maps the body_type input to the API v5 body part ContentType.
+ * The input stays case-insensitive (HTML, Html, PlainText, ...); API v5 expects Html, PlainText or Amp.
+ * @param {string} bodyType - The body_type input.
+ * @returns {string} The ContentType value for the API.
+ */
+function toApiContentType(bodyType) {
+    const contentTypes = { html: 'Html', plaintext: 'PlainText', amp: 'Amp' };
+    return contentTypes[String(bodyType).trim().toLowerCase()] || bodyType;
+}
+
+/**
+ * Builds the API v5 From value: "Name <address>", or the bare address when there's no name.
+ * Names with characters that are special in an address header are quoted.
+ * @param {string} email - Sender address.
+ * @param {string} name - Sender display name (optional).
+ * @returns {string} The From value.
+ */
+function formatSender(email, name) {
+    const displayName = (name || '').trim();
+    if (!displayName) {
+        return email;
+    }
+    const needsQuotes = /[()<>\[\]:;@\\,."]/.test(displayName);
+    const quoted = needsQuotes ? `"${displayName.replace(/["\\]/g, '\\$&')}"` : displayName;
+    return `${quoted} <${email}>`;
+}
+
 module.exports = {
     validateRecipients,
-    validateRequiredInputs
+    validateRequiredInputs,
+    toApiContentType,
+    formatSender
 };
 
 
